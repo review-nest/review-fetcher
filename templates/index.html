@@ -145,6 +145,9 @@ body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:12px;color:v
 #pdf-stage .modal-close-icon{display:none}
 #pdf-stage .ps-review-item{opacity:1;transform:none;transition:none;padding:14px 0;border-bottom:1px solid #f1f3f4}
 #pdf-stage .ps-review-item.pdf-last{border-bottom:0;padding-bottom:18px}
+/* PDF: review date + app name line */
+#pdf-stage .pdf-meta{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #f1f3f4;font-size:11px;color:#5f6368}
+#pdf-stage .pdf-meta b{color:#202124;font-weight:700}
 #pdf-stage .pdf-credit{display:flex;align-items:center;justify-content:center;gap:7px;padding:16px 0 22px;border-top:1px solid #eceef8}
 #pdf-stage .pc-by{font-size:10px;color:#98a0c4}
 #pdf-stage .pc-ico{width:22px;height:22px;border-radius:7px;background:linear-gradient(135deg,#3b5bf0,#6d4cf2);color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px}
@@ -164,8 +167,6 @@ body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:12px;color:v
 <body>
 
 <div class="main-wrapper">
-
-
 
     <div class="page-head">
         <h1>Task Gullak</h1>
@@ -285,6 +286,7 @@ body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:12px;color:v
     <div class="sr-only" id="live" aria-live="polite" role="status"></div>
 </div>
 
+  
 <script>
 (function () {
     'use strict';
@@ -446,12 +448,11 @@ body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:12px;color:v
         });
         card.append(list); t.append(card); wrap.append(t);
 
-
         slot.replaceChildren(wrap);
         return wrap;
     }
 
-    /* empty / error states */
+    /* ═════════ empty / error states ═════════ */
     const ART_EMPTY = `<svg viewBox="0 0 124 100" fill="none" aria-hidden="true"><rect x="14" y="10" width="68" height="46" rx="9" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="2"/><rect x="26" y="4" width="68" height="46" rx="9" fill="#fff" stroke="#cbd5e1" stroke-width="2"/><rect x="38" y="16" width="26" height="5" rx="2.5" fill="#e2e8f0"/><rect x="38" y="28" width="44" height="5" rx="2.5" fill="#e2e8f0"/><circle cx="86" cy="62" r="19" fill="#eff6ff" stroke="#3b5bf0" stroke-width="3"/><path d="M78 62h16" stroke="#3b5bf0" stroke-width="3" stroke-linecap="round"/><path d="M100 76l12 12" stroke="#3b5bf0" stroke-width="5" stroke-linecap="round"/></svg>`;
     const ART_ERROR = `<svg viewBox="0 0 124 100" fill="none" aria-hidden="true"><circle cx="62" cy="50" r="38" fill="#fef2f2" stroke="#fecaca" stroke-width="2"/><path d="M62 30v24" stroke="#dc2626" stroke-width="5" stroke-linecap="round"/><circle cx="62" cy="68" r="3.6" fill="#dc2626"/></svg>`;
 
@@ -540,7 +541,7 @@ body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:12px;color:v
 
     form.addEventListener('submit', e => { e.preventDefault(); run(); });
 
-    /* ═════════ PDF — every block stays whole; fast (few canvas renders), auto-saved ═════════ */
+ /* ═════════ PDF — every block stays whole; fast (few canvas renders), auto-saved ═════════ */
     const MARGIN = 10, SC = 1.6, CHUNK = 3000;
     let lastUrl = null;
 
@@ -604,6 +605,17 @@ body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:12px;color:v
                 if (tt) tt.textContent = name;
                 pieces.push(piece(hc));
             }
+
+            /* review date + app name, written inside the PDF */
+            const dayVal = form.elements.date.value;
+            const dayNice = (dayVal ? new Date(dayVal + 'T00:00:00') : new Date())
+                .toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+            const meta = el('div', 'pdf-meta');
+            const m1 = el('span', null, 'Review date: '); m1.append(el('b', null, dayNice));
+            const m2 = el('span', null, 'App: '); m2.append(el('b', null, name));
+            meta.append(m1, m2);
+            pieces.push(piece(meta));
+
             const its = $$('.ps-review-item', target);
             its.forEach((it, k) => {
                 const c = it.cloneNode(true);
@@ -659,10 +671,10 @@ body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:12px;color:v
                 }
             }
 
-            /* file name = app name + the review date that was searched */
+            /* file name = Task_Gullak + app name + the review date that was searched */
             const day = form.elements.date.value || new Date().toLocaleDateString('en-CA');
             const safe = name.replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '') || 'Play_Store';
-            const fname = safe + '_' + day + '.pdf';
+            const fname = 'Task_Gullak_' + safe + '_' + day + '.pdf';
 
             if (lastUrl) URL.revokeObjectURL(lastUrl);
             lastUrl = URL.createObjectURL(pdf.output('blob'));
