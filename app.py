@@ -4,8 +4,8 @@ import threading
 import requests
 import json
 import re
-import io
-import base64
+import uuid
+import tempfile
 import time
 import os
 from datetime import datetime
@@ -338,32 +338,56 @@ def export_excel():
 
 # =====================================
 # PDF DOWNLOAD WITH CORRECT FILE NAME
-# Android browsers/WebViews ignore the name of a blob: download and save
-# "download_1.pdf". Sending the PDF back from the server with a proper
-# Content-Disposition header makes them keep the real name.
-# (Stateless: works with any number of gunicorn workers.)
+# Android ignores the name of a blob: download ("download_1.pdf").
+# Step 1: the page uploads the PDF here  -> /prepare-pdf  (returns a normal link)
+# Step 2: that plain GET link  /pdf/<token>/<Real_Name>.pdf  is sent back with
+#         a Content-Disposition header, so every browser keeps the real name.
+# Files live in the temp folder (works with several gunicorn workers) and
+# are deleted after 1 hour.
 # =====================================
-@app.route("/download-pdf", methods=["POST"])
-def download_pdf():
-    raw = request.form.get("data", "")
-    name = request.form.get("name", "") or "Play_Store"
-    if "," in raw[:100]:                      # strip optional data: URL prefix
-        raw = raw.split(",", 1)[1]
-    try:
-        pdf_bytes = base64.b64decode(raw)
-    except Exception:
-        return "Invalid PDF data.", 400
-    if not pdf_bytes.startswith(b"%PDF"):
-        return "Invalid PDF data.", 400
+PDF_DIR = os.path.join(tempfile.gettempdir(), "review_fetcher_pdfs")
+PDF_TTL = 3600
 
-    name = re.sub(r"\.pdf$", "", name, flags=re.I)
-    name = re.sub(r"[^\w\-]+", "_", name, flags=re.UNICODE).strip("_") or "Play_Store"
-    return send_file(
-        io.BytesIO(pdf_bytes),
-        mimetype="application/pdf",
-        as_attachment=True,
-        download_name=name + ".pdf",
-    )
+def clean_pdf_name(name):
+    name = re.sub(r"\.pdf$", "", (name or "").strip(), flags=re.I)
+    name = re.sub(r"[^\w\-]+", "_", name, flags=re.UNICODE).strip("_")
+    return (name or "Play_Store") + ".pdf"
+
+def cleanup_pdfs():
+    now = time.time()
+    for f in os.listdir(PDF_DIR):
+        fp = os.path.join(PDF_DIR, f)
+        try:
+            if now - os.path.getmtime(fp) > PDF_TTL:
+                os.remove(fp)
+        except OSError:
+            pass
+
+@app.route("/prepare-pdf", methods=["POST"])
+def prepare_pdf():
+    up = request.files.get("pdf")
+    if not up:
+        return {"error": "no file"}, 400
+    data = up.read()
+    if not data.startswith(b"%PDF"):
+        return {"error": "not a pdf"}, 400
+    os.makedirs(PDF_DIR, exist_ok=True)
+    cleanup_pdfs()
+    token = uuid.uuid4().hex
+    with open(os.path.join(PDF_DIR, token + ".pdf"), "wb") as fh:
+        fh.write(data)
+    fname = clean_pdf_name(request.form.get("name"))
+    return {"url": f"/pdf/{token}/{fname}"}
+
+@app.route("/pdf/<token>/<path:filename>")
+def get_pdf(token, filename):
+    if not re.fullmatch(r"[0-9a-f]{32}", token):
+        return "Not found.", 404
+    fp = os.path.join(PDF_DIR, token + ".pdf")
+    if not os.path.exists(fp):
+        return "This link expired. Please create the PDF again.", 404
+    return send_file(fp, mimetype="application/pdf", as_attachment=True,
+                     download_name=clean_pdf_name(filename))
 
 # =====================================
 # REEL VIEW ROUTE (SMOOTH AUTO-SCROLL)
@@ -433,4 +457,5 @@ def health():
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000, debug=True)
+
         
