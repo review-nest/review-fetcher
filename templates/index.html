@@ -229,8 +229,7 @@ body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:12px;color:v
             </div>
         </form>
     </div>
-
-  {# ===== SERVER RESULTS: Flask renders reviews here; the page script reads and shows them ===== #}
+    {# ===== SERVER RESULTS: Flask renders reviews here; the page script reads and shows them ===== #}
     {% set rv = reviews or review_list or results or [] %}
     {% if rv %}
     <div id="export-target">
@@ -540,8 +539,7 @@ body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:12px;color:v
     }
 
     form.addEventListener('submit', e => { e.preventDefault(); run(); });
-
- /* ═════════ PDF — every block stays whole; fast (few canvas renders), auto-saved ═════════ */
+  /* ═════════ PDF — every block stays whole; fast (few canvas renders), auto-saved ═════════ */
     const MARGIN = 10, SC = 1.6, CHUNK = 3000;
     let lastUrl = null, pdfBlob = null;
 
@@ -559,11 +557,10 @@ body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:12px;color:v
             return j.url || null;
         } catch (e) { console.error(e); return null; }
     }
-    const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-    /* '2026-12-02' -> '02_December_2026' */
+    /* '2026-12-02' -> '02-12-2026' (the date that was searched) */
     function dateForName(iso) {
         const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
-        return m ? `${m[3]}_${MONTHS[+m[2] - 1]}_${m[1]}` : new Date().toLocaleDateString('en-CA');
+        return m ? `${m[3]}-${m[2]}-${m[1]}` : new Date().toLocaleDateString('en-GB').replace(/\//g, '-');
     }
 
     function appNameOf(head, fallback) {
@@ -681,7 +678,7 @@ body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:12px;color:v
                 }
             }
 
-            /* file name = app name + the review date that was searched, e.g. Green_Diet_02_December_2026.pdf */
+            /* file name = app name + the review date that was searched, e.g. Green_Diet_02-12-2026.pdf */
             const day = dateForName(searchedDate || form.elements.date.value);
             const safe = name.replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '') || 'Play_Store';
             const fname = safe + '_' + day + '.pdf';
